@@ -14,9 +14,6 @@ load_dotenv()
 llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash",
     temperature=0.7,
-    max_tokens=None,
-    timeout=None,
-    max_retries=2
 )
 
 # state passed to the agent

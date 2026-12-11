@@ -12,12 +12,15 @@ LangGraph/
     ├── .env.example        # Template for your Gemini API key
     ├── .gitignore
     ├── requirements.txt    # Python dependencies
-    └── chat.py             # Minimal LangGraph chatbot using Gemini
+    ├── chat.py             # Minimal LangGraph chatbot using Gemini
+    └── chat_2.py           # Conditional edge routing with response evaluation & retry
 ```
 
-## Current Implementation: `langgraph-chat`
+## Current Implementations (`langgraph-chat`)
 
-`langgraph-chat/chat.py` demonstrates the core building blocks of a LangGraph application:
+### 1. Basic Graph — `chat.py`
+
+Demonstrates the core building blocks of a LangGraph application:
 
 ```mermaid
 flowchart LR
@@ -25,12 +28,27 @@ flowchart LR
     chatbot --> END([END])
 ```
 
-### Key Concepts Covered
 - **State (`TypedDict`)**: Defines the shared data schema (`messages`) passed between nodes in the graph.
 - **Message Reducer (`add_messages`)**: Uses `Annotated[list, add_messages]` so new messages are appended to the conversation state rather than overwriting previous ones.
-- **Nodes (`chatbot`)**: A Python function that reads the current `State`, calls `ChatGoogleGenerativeAI`, and returns the updated state fragment.
-- **Graph Construction (`StateGraph`)**: Connects `START -> chatbot -> END` and compiles it into an executable graph with `graphbuilder.compile()`.
-- **Invocation (`graph.invoke`)**: Runs the compiled graph with an initial user message and prints the resulting state.
+- **Nodes (`chatbot`)**: Reads `State`, calls `ChatGoogleGenerativeAI`, and returns the updated state fragment.
+- **Graph Construction (`StateGraph`)**: Connects `START -> chatbot -> END` and compiles it with `graphbuilder.compile()`.
+
+### 2. Conditional Edges & Evaluation — `chat_2.py`
+
+Demonstrates dynamic routing using `add_conditional_edges`:
+
+```mermaid
+flowchart LR
+    START([START]) --> chatbot[chatbot node\nGemini LLM]
+    chatbot -. "eval_response == YES" .-> endnode[endnode]
+    chatbot -. "eval_response == NO" .-> chatbot_retry[chatbot_retry node]
+    chatbot_retry --> endnode
+    endnode --> END([END])
+```
+
+- **Custom Structured State**: Tracks `user_query`, `llm_output`, and `is_good`.
+- **Conditional Router (`eval_response`)**: Evaluates `llm_output` against `user_query` with Gemini and returns `"endnode"` if accurate or `"chatbot_retry"` otherwise.
+- **Fallback Retry Node (`chatbot_retry`)**: Regenerates a clearer, more accurate answer when the initial response fails evaluation, then routes to `endnode -> END`.
 
 ## Tech Stack
 
@@ -65,15 +83,20 @@ Copy-Item .env.example .env
 GOOGLE_API_KEY=your_gemini_api_key_here
 ```
 
-### 4. Run the graph
+### 4. Run the graphs
 ```powershell
+# Basic single-node chatbot
 .\.venv\Scripts\python.exe chat.py
+
+# Conditional edge routing with evaluation & retry
+.\.venv\Scripts\python.exe chat_2.py
 ```
 
 ## Learning Roadmap
 
-- [x] Basic `StateGraph` with a single Gemini LLM node
+- [x] Basic `StateGraph` with a single Gemini LLM node (`chat.py`)
+- [x] Conditional edges & LLM-based response evaluation (`chat_2.py`)
 - [ ] Multi-turn conversation memory with `InMemorySaver` checkpointing
-- [ ] Tool calling and conditional edges (ReAct agent loop)
+- [ ] Tool calling (ReAct agent loop)
 - [ ] Human-in-the-loop interrupts and persistence
 - [ ] Multi-agent workflows
